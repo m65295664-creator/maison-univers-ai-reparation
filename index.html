@@ -1,0 +1,352 @@
+
+<!-- PARTIE 3 : NAVIGATION ET SUPABASE -->
+
+<script>
+const SUPABASE_URL = "https://cewbsshgyaafoqmywbfd.supabase.co";
+const SUPABASE_KEY = "sb_publishable_0C2634cGa6sr-jhaMNxqng_1-d09c3M";
+
+let supabaseClient = null;
+let currentUser = null;
+let authListener = null;
+
+function showPage(pageId) {
+  document.querySelectorAll(".page").forEach(page => {
+    page.classList.remove("active");
+  });
+
+  const selectedPage = document.getElementById(pageId);
+
+  if (selectedPage) {
+    selectedPage.classList.add("active");
+    window.scrollTo(0, 0);
+  }
+
+  if (pageId === "espace") loadProfile();
+}
+
+function showMessage(message) {
+  const element = document.getElementById("accountMessage");
+  if (element) element.textContent = message;
+}
+
+function setConnectionStatus(message, color) {
+  const status = document.getElementById("connectionStatus");
+  if (!status) return;
+
+  status.textContent = message;
+  status.style.color = color;
+}
+
+async function initializeSupabase() {
+  try {
+    if (!window.supabase) {
+      throw new Error("Bibliothèque Supabase introuvable.");
+    }
+
+    if (!SUPABASE_URL || !SUPABASE_KEY) {
+      throw new Error("Configuration Supabase manquante.");
+    }
+
+    supabaseClient = window.supabase.createClient(
+      SUPABASE_URL,
+      SUPABASE_KEY
+    );
+
+    const { data, error } =
+      await supabaseClient.auth.getSession();
+
+    if (error) throw error;
+
+    currentUser = data.session?.user || null;
+
+    setConnectionStatus(
+      "Supabase est connecté.",
+      "#75e6a5"
+    );
+
+    if (authListener) authListener.subscription.unsubscribe();
+
+    const { data: listener } =
+      supabaseClient.auth.onAuthStateChange(
+        (_event, session) => {
+          currentUser = session?.user || null;
+          updateProfileDisplay();
+        }
+      );
+
+    authListener = listener;
+
+    updateProfileDisplay();
+
+  } catch (error) {
+    supabaseClient = null;
+    setConnectionStatus(
+      "Erreur Supabase : " + error.message,
+      "#ff8585"
+    );
+  }
+}
+
+async function saveProfile(user, profile) {
+  const { error } = await supabaseClient
+    .from("profiles")
+    .upsert({
+      id: user.id,
+      first_name: profile.first_name,
+      last_name: profile.last_name,
+      full_address: profile.full_address,
+      country: profile.country,
+      age: profile.age,
+      phone: profile.phone,
+      email: user.email
+    }, { onConflict: "id" });
+
+  if (error) throw error;
+}
+
+async function signUp() {
+  if (!supabaseClient) {
+    showMessage("Supabase n'est pas connecté.");
+    return;
+  }
+
+  const profile = {
+    first_name: document.getElementById("firstName")?.value.trim(),
+    last_name: document.getElementById("lastName")?.value.trim(),
+    full_address: document.getElementById("fullAddress")?.value.trim(),
+    country: document.getElementById("country")?.value.trim(),
+    age: Number(document.getElementById("age")?.value),
+    phone: document.getElementById("phone")?.value.trim()
+  };
+
+  const email = document.getElementById("signupEmail")?.value.trim();
+  const password = document.getElementById("signupPassword")?.value;
+
+  if (
+    !profile.first_name ||
+    !profile.last_name ||
+    !profile.full_address ||
+    !profile.country ||
+    !profile.phone ||
+    !email ||
+    !password ||
+    !profile.age
+  ) {
+    showMessage("Remplis tous les champs.");
+    return;
+  }
+
+  if (profile.age < 1 || profile.age > 120) {
+    showMessage("Vérifie ton âge.");
+    return;
+  }
+
+  if (password.length < 6) {
+    showMessage("Mot de passe : 6 caractères minimum.");
+    return;
+  }
+
+  showMessage("Création du compte en cours...");
+
+  try {
+    const { data, error } = await supabaseClient.auth.signUp({
+      email,
+      password,
+      options: {
+        data: profile
+      }
+    });
+
+    if (error) throw error;
+
+    if (data.session && data.user) {
+      currentUser = data.user;
+
+      try {
+        await saveProfile(data.user, profile);
+      } catch (profileError) {
+        showMessage(
+          "Compte créé, mais erreur du profil : " +
+          profileError.message
+        );
+        return;
+      }
+
+      showMessage("Compte créé et connecté !");
+      showPage("espace");
+
+    } else {
+      showMessage(
+        "Compte créé ! Confirme ton adresse e-mail. " +
+        "Le profil sera enregistré après confirmation."
+      );
+    }
+
+  } catch (error) {
+    showMessage("Erreur : " + error.message);
+  }
+}
+
+async function signIn() {
+  if (!supabaseClient) {
+    showMessage("Supabase n'est pas connecté.");
+    return;
+  }
+
+  const email = document.getElementById("loginEmail")?.value.trim();
+  const password = document.getElementById("loginPassword")?.value;
+
+  if (!email || !password) {
+    showMessage("Entre ton e-mail et ton mot de passe.");
+    return;
+  }
+
+  showMessage("Connexion en cours...");
+
+  try {
+    const { data, error } =
+      await supabaseClient.auth.signInWithPassword({
+        email,
+        password
+      });
+
+    if (error) throw error;
+
+    currentUser = data.user;
+
+    showMessage("Connexion réussie !");
+    showPage("espace");
+    await loadProfile();
+
+  } catch (error) {
+    showMessage("Erreur de connexion : " + error.message);
+  }
+}
+
+async function signInGoogle() {
+  if (!supabaseClient) {
+    showMessage("Supabase n'est pas connecté.");
+    return;
+  }
+
+  try {
+    const { error } =
+      await supabaseClient.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: window.location.origin +
+            window.location.pathname
+        }
+      });
+
+    if (error) throw error;
+
+  } catch (error) {
+    showMessage("Erreur Google : " + error.message);
+  }
+}
+
+async function resetPassword() {
+  if (!supabaseClient) {
+    showMessage("Supabase n'est pas connecté.");
+    return;
+  }
+
+  const email = document.getElementById("loginEmail")?.value.trim();
+
+  if (!email) {
+    showMessage("Entre ton adresse e-mail.");
+    return;
+  }
+
+  try {
+    const { error } =
+      await supabaseClient.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.origin +
+          window.location.pathname
+      });
+
+    if (error) throw error;
+
+    showMessage("Demande de réinitialisation envoyée par e-mail.");
+
+  } catch (error) {
+    showMessage("Erreur : " + error.message);
+  }
+}
+
+async function loadProfile() {
+  const output = document.getElementById("profileInfo");
+
+  if (!output) return;
+
+  if (!supabaseClient || !currentUser) {
+    output.textContent = "Tu n'es pas connecté.";
+    return;
+  }
+
+  output.textContent = "Chargement du profil...";
+
+  try {
+    const { data, error } = await supabaseClient
+      .from("profiles")
+      .select(
+        "first_name,last_name,full_address,country,age,phone,email"
+      )
+      .eq("id", currentUser.id)
+      .maybeSingle();
+
+    if (error) throw error;
+
+    if (!data) {
+      output.textContent =
+        "Profil non trouvé. Les informations d'inscription sont conservées dans ton compte.";
+      return;
+    }
+
+    output.textContent =
+      "Prénom : " + (data.first_name || "") +
+      " | Nom : " + (data.last_name || "") +
+      " | Pays : " + (data.country || "") +
+      " | E-mail : " + (data.email || currentUser.email || "");
+
+  } catch (error) {
+    output.textContent =
+      "Erreur de profil : " + error.message;
+  }
+}
+
+function updateProfileDisplay() {
+  const output = document.getElementById("profileInfo");
+
+  if (!output) return;
+
+  output.textContent = currentUser
+    ? "Connecté avec : " + currentUser.email
+    : "Tu n'es pas connecté.";
+}
+
+async function signOut() {
+  if (!supabaseClient) return;
+
+  try {
+    const { error } = await supabaseClient.auth.signOut();
+
+    if (error) throw error;
+
+    currentUser = null;
+
+    showMessage("Tu es déconnecté.");
+    showPage("accueil");
+    updateProfileDisplay();
+
+  } catch (error) {
+    showMessage("Erreur : " + error.message);
+  }
+}
+
+document.addEventListener(
+  "DOMContentLoaded",
+  initializeSupabase
+);
+</script>
