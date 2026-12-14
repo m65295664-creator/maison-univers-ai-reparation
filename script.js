@@ -1,7 +1,7 @@
 // LA MAISON UNIVERS AI — configuration
 const SUPABASE_URL = "https://cewbsshgyaafoqmywbfd.supabase.co/functions/v1/smooth-action";
 const SUPABASE_ANON_KEY = "sb_publishable_0C2634cGa6sr-jhaMNxqng_1-d09c3M";
-const GEMINI_API_KEY = "3c38fe43c1a23aa6b9b407952072648b8feeb4069df6f05f1a7bdea35454a348";
+
 const MODE_TEST = true;
 
 const SYSTEM_PROMPT = `Tu es l'Assistant IA officiel de LA MAISON UNIVERS AI.
