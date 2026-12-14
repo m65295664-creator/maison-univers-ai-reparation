@@ -1,24 +1,169 @@
-<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
-    <title>LA MAISON UNIVERS AI</title>
-    <meta name="description" content="LA MAISON UNIVERS AI — built on Replit. Update this description to reflect the app." />
-    <meta name="robots" content="index, follow" />
-    <meta property="og:title" content="LA MAISON UNIVERS AI" />
-    <meta property="og:description" content="LA MAISON UNIVERS AI — built on Replit. Update this description to reflect the app." />
-    <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="LA MAISON UNIVERS AI" />
-    <meta name="twitter:description" content="LA MAISON UNIVERS AI — built on Replit. Update this description to reflect the app." />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#131314">
+  <title>LA MAISON UNIVERS AI</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <button class="icon-button" id="menuToggle" aria-label="Ouvrir le menu">☰</button>
+      <div class="brand-mark" aria-hidden="true">G</div>
+      <div class="brand-name">LA MAISON UNIVERS AI</div>
+      <div class="top-spacer"></div>
+      <button class="avatar" data-page="account" aria-label="Mon compte">M</button>
+    </header>
+
+    <aside class="drawer" id="drawer" aria-label="Navigation">
+      <div class="drawer-heading">Navigation</div>
+      <nav id="navLinks">
+        <button data-page="home" class="nav-link active">⌂ <span>Accueil (IA)</span></button>
+        <button data-page="community" class="nav-link">▧ <span>Communauté</span></button>
+        <button data-page="messages" class="nav-link">✉ <span>Messages</span></button>
+        <button data-page="calls" class="nav-link">☎ <span>Appels</span></button>
+        <button data-page="studio" class="nav-link">✧ <span>Studio</span></button>
+        <button data-page="services" class="nav-link">◇ <span>Services</span></button>
+        <button data-page="account" class="nav-link">◉ <span>Mon compte</span></button>
+      </nav>
+      <p class="drawer-note">Ton espace, tes idées, ton univers.</p>
+    </aside>
+    <div class="drawer-shade" id="drawerShade"></div>
+
+    <main id="mainContent">
+      <section class="page active" id="page-home">
+        <div class="welcome">
+          <div class="welcome-logo">G</div>
+          <h1>Bonjour !</h1>
+          <p>Comment puis-je t'aider aujourd'hui ?</p>
+        </div>
+        <div class="chat-area" id="chatArea" aria-live="polite">
+          <div class="empty-hint">Pose une question pour commencer une conversation.</div>
+        </div>
+        <form class="composer" id="chatForm">
+          <button class="composer-tool" type="button" id="plusButton" aria-label="Ajouter">+</button>
+          <textarea id="promptInput" rows="1" placeholder="Posez une question" aria-label="Posez une question"></textarea>
+          <button class="composer-tool" type="button" id="micButton" aria-label="Dicter">🎙</button>
+          <button class="composer-tool" type="button" id="cameraButton" aria-label="Ajouter une photo">▣</button>
+          <button class="send-button" type="submit" aria-label="Envoyer">➤</button>
+          <input id="imageInput" type="file" accept="image/*" capture="environment" hidden>
+          <input id="fileInput" type="file" accept="image/*,video/*" hidden>
+        </form>
+        <p class="subtle center">Les réponses de l'assistant peuvent contenir des erreurs. Vérifie les informations importantes.</p>
+      </section>
+
+      <section class="page" id="page-community">
+        <div class="page-heading"><h1>Communauté</h1><p>Partage une photo ou une vidéo avec les membres.</p></div>
+        <form id="postForm" class="panel">
+          <label for="postText">Ton message (facultatif)</label>
+          <textarea id="postText" rows="3" placeholder="Que souhaites-tu partager ?"></textarea>
+          <label for="postMedia">Photo ou vidéo</label>
+          <input id="postMedia" type="file" accept="image/*,video/*" required>
+          <button class="primary-button" type="submit">Publier</button>
+          <p class="subtle" id="postStatus"></p>
+        </form>
+        <div id="postsList" class="stack"></div>
+      </section>
+
+      <section class="page" id="page-messages">
+        <div class="page-heading"><h1>Messages</h1><p>Écris aux utilisateurs de la plateforme.</p></div>
+        <div class="panel">
+          <label for="messageRecipient">Identifiant utilisateur du destinataire</label>
+          <input id="messageRecipient" placeholder="Identifiant UUID Supabase">
+          <label for="messageText">Message</label>
+          <textarea id="messageText" rows="3" placeholder="Écrire un message..."></textarea>
+          <button class="primary-button" id="sendMessage" type="button">Envoyer le message</button>
+          <p class="subtle" id="messageStatus"></p>
+        </div>
+        <div class="panel"><h2>Mes messages</h2><div id="messagesList" class="stack"></div></div>
+      </section>
+
+      <section class="page" id="page-calls">
+        <div class="page-heading"><h1>Appels</h1><p>Appels audio et vidéo entre utilisateurs connectés.</p></div>
+        <div class="panel call-panel">
+          <div class="call-tabs"><button class="tab active" data-call-tab="keypad">Clavier</button><button class="tab" data-call-tab="favorites">Favoris</button><button class="tab" data-call-tab="contacts">Contacts</button></div>
+          <div id="callTab-keypad" class="call-tab-content">
+            <label for="callTarget">Identifiant de l'utilisateur à appeler</label>
+            <input id="callTarget" placeholder="UUID du compte destinataire">
+            <div class="dialpad" id="dialpad">
+              <button data-digit="1">1</button><button data-digit="2">2</button><button data-digit="3">3</button>
+              <button data-digit="4">4</button><button data-digit="5">5</button><button data-digit="6">6</button>
+              <button data-digit="7">7</button><button data-digit="8">8</button><button data-digit="9">9</button>
+              <button data-digit="*">*</button><button data-digit="0">0</button><button data-digit="#">#</button>
+            </div>
+            <div class="call-actions"><button class="primary-button" id="audioCall">Appeler - Weleli</button><button class="secondary-button" id="videoCall">Appel vidéo</button></div>
+            <button class="text-button" id="addFavorite">☆ Ajouter aux favoris</button>
+          </div>
+          <div id="callTab-favorites" class="call-tab-content hidden"><div id="favoritesList" class="stack"></div></div>
+          <div id="callTab-contacts" class="call-tab-content hidden">
+            <label for="contactId">Identifiant du contact</label><input id="contactId" placeholder="UUID Supabase">
+            <button class="secondary-button" id="saveContact">Enregistrer ce contact</button>
+            <div id="contactsList" class="stack"></div>
+          </div>
+          <div class="call-status" id="callStatus">Connecte-toi pour passer ou recevoir un appel.</div>
+          <div class="call-actions hidden" id="activeCallActions"><button class="primary-button" id="answerCall">Répondre</button><button class="danger-button" id="endCall">Terminer</button></div>
+          <audio id="remoteAudio" autoplay playsinline></audio>
+          <video id="remoteVideo" autoplay playsinline class="remote-video hidden"></video>
+        </div>
+      </section>
+
+      <section class="page" id="page-studio">
+        <div class="page-heading"><h1>Studio</h1><p>Prépare tes créations.</p></div>
+        <div class="panel"><h2>Espace de création</h2><p>Écris une idée ou une description pour la transformer en consigne créative.</p><textarea id="studioPrompt" rows="5" placeholder="Décris ton idée..."></textarea><button class="primary-button" id="studioSend">Préparer mon idée</button><div id="studioResult" class="result-box"></div></div>
+      </section>
+
+      <section class="page" id="page-services">
+        <div class="page-heading"><h1>Services</h1><p>Les services de LA MAISON UNIVERS AI.</p></div>
+        <div class="service-grid">
+          <article class="panel"><h2>Apprentissage</h2><p>Comprendre les sciences et les connaissances.</p></article>
+          <article class="panel"><h2>Assistance IA</h2><p>Obtenir de l'aide pour réfléchir et apprendre.</p></article>
+          <article class="panel"><h2>Créativité</h2><p>Organiser des idées et préparer des projets.</p></article>
+        </div>
+      </section>
+
+      <section class="page" id="page-account">
+        <div class="page-heading"><h1>Mon compte</h1><p>Connexion et configuration de la plateforme.</p></div>
+        <div class="panel">
+          <h2>Connexion</h2>
+          <label for="email">Adresse e-mail</label><input id="email" type="email" autocomplete="email" placeholder="ton@email.com">
+          <label for="password">Mot de passe</label><input id="password" type="password" autocomplete="current-password" placeholder="Mot de passe">
+          <button class="primary-button" id="signInButton">Se connecter</button>
+          <button class="secondary-button" id="signOutButton">Se déconnecter</button>
+          <p class="subtle" id="authStatus">Vérifie ta connexion Supabase.</p>
+          <!-- Création de compte désactivée pour le moment.
+          Pour la réactiver plus tard, ajoute un formulaire d'inscription et appelle
+          supabaseClient.auth.signUp({ email, password }).
+          -->
+        </div>
+        <div class="panel">
+          <h2>Tester mes clés</h2>
+          <p class="subtle">Le test vérifie la connexion Supabase et la réponse du service IA.</p>
+          <button class="primary-button" id="testKeys">Tester mes clés</button>
+          <div id="keyResults" class="key-results"></div>
+        </div>
+        <div class="panel">
+          <h2>Biographie du créateur</h2>
+          <p id="creatorBio" class="bio-text">Chargement de la biographie...</p>
+          <p class="subtle" id="creatorStatus"></p>
+        </div>
+        <div class="panel"><h2>Mon identifiant</h2><p id="userId" class="subtle">Non connecté</p></div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav" aria-label="Navigation principale">
+      <button data-page="home" class="active"><span>⌂</span>Accueil</button>
+      <button data-page="community"><span>▧</span>Communauté</button>
+      <button data-page="messages"><span>✉</span>Messages</button>
+      <button data-page="calls"><span>☎</span>Appels</button>
+      <button data-page="studio"><span>✧</span>Studio</button>
+      <button data-page="services"><span>◇</span>Services</button>
+      <button data-page="account"><span>◉</span>Compte</button>
+    </nav>
+  </div>
+  <div id="toast" role="status" class="toast"></div>
+  <script src="script.js"></script>
+</body>
 </html>
