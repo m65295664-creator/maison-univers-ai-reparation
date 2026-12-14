@@ -1,5 +1,5 @@
 // LA MAISON UNIVERS AI — configuration
-const SUPABASE_URL = "const SUPABASE_URL = "https://cewbsshgyaafoqmywbfd.supabase.co";";
+const SUPABASE_URL = "const SUPABASE_URL = "https://cewbsshgyaafoqmywbfd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_0C2634cGa6sr-jhaMNxqng_1-d09c3M";
 
 const MODE_TEST = true;
