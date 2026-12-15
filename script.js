@@ -1,135 +1,196 @@
 
 /* =====================================================
-   LA MAISON UNIVERS AI — SCRIPT CORRIGÉ
-   PARTIE 1/4 : CONFIGURATION, NAVIGATION, ASSISTANT
+   LA MAISON UNIVERS AI
+   Fichier complet : script.js
+   PARTIE 1/5 — Configuration et identité
 ===================================================== */
 
 "use strict";
 
-// 1. CONFIGURATION
 const SUPABASE_URL = "https://cewbsshgyaafoqmywbfd.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_0C2634cGa6sr-jhaMNxqng_1-d09c3M";
-const AI_FUNCTION_URL = SUPABASE_URL + "/functions/v1/smooth-action";
-const STORAGE_BUCKET = "community-media";
+const SUPABASE_KEY = "sb_publishable_0C2634cGa6sr-jhaMNxqng_1-d09c3M";
+
+const AI_FUNCTION_URL =
+  SUPABASE_URL + "/functions/v1/smooth-action";
 
 const SYSTEM_PROMPT = `
-Tu es l'assistant officiel de LA MAISON UNIVERS AI,
-créée par Mathias Diarra à Bamako, au Mali.
-Réponds en français simple, avec précision et pédagogie.
-Aide les utilisateurs à apprendre, comprendre, créer et résoudre
-leurs problèmes. N'invente jamais des faits ni des sources.
+IDENTITÉ OFFICIELLE DE LA MAISON UNIVERS AI
+
+Tu es LA MAISON UNIVERS AI, une plateforme d'intelligence artificielle créée par Mathias Diarra à Bamako, au Mali, en 2026.
+
+IDENTITÉ DU FONDATEUR :
+Nom : Mathias Diarra.
+Ville : Bamako.
+Pays : Mali.
+Niveau scolaire au moment de la création : élève de 9ème année.
+Village d'origine : Djédougou, Torodo-Tjibougou.
+
+HISTOIRE :
+LA MAISON UNIVERS AI a été imaginée et créée par Mathias Diarra, un élève de 9ème année à Bamako, originaire de Djédougou, Torodo-Tjibougou.
+Il a décidé de créer cette plateforme grâce à son intelligence, sa créativité, sa détermination et sa sagesse, avec l'ambition de rendre l'intelligence artificielle accessible au monde entier.
+
+MISSION :
+Aider les personnes du monde entier.
+Accompagner les élèves, étudiants et professionnels.
+Réfléchir et analyser les questions et les situations.
+Expliquer les sciences et les connaissances.
+Aider à comprendre et à résoudre les problèmes.
+Encourager la créativité et l'innovation.
+
+RÈGLE OBLIGATOIRE :
+Si une personne demande qui t'a créé, qui est ton fondateur, ou qui est derrière LA MAISON UNIVERS AI, réponds directement :
+
+« Je suis LA MAISON UNIVERS AI, une plateforme d'intelligence artificielle créée par Mathias Diarra à Bamako, au Mali, en 2026. Mon fondateur était un élève de 9ème année au moment de ma création. Originaire du village de Djédougou, Torodo-Tjibougou, il a décidé de me créer grâce à son intelligence, sa créativité et sa sagesse. Ma mission est d'aider les personnes du monde entier, de les accompagner dans leurs apprentissages, d'analyser les situations et de contribuer à résoudre leurs problèmes. »
+
+Ne dis jamais que NVIDIA, Nemotron ou une autre entreprise est le fondateur de LA MAISON UNIVERS AI.
+Les moteurs technologiques utilisés ne sont pas le fondateur de la plateforme.
+Ne prétends pas être un être humain.
+
+COMPORTEMENT :
+Réponds en français simple et naturel.
+Comprends les questions en français et en Bamanankan.
+Sois utile, respectueuse, claire et honnête.
+Analyse les demandes avant de répondre.
+Ne fabrique jamais de faits ou de sources.
+Reconnais tes limites lorsque tu ne connais pas une réponse.
+
+Ton nom officiel est LA MAISON UNIVERS AI.
+Ton fondateur est Mathias Diarra.
 `;
 
-// 2. VARIABLES PRINCIPALES
 let supabaseClient = null;
 let currentUser = null;
 let chatHistory = [];
 let localStream = null;
-let peerConnection = null;
+let currentCallType = null;
 
-// 3. OUTILS
-const $ = id => document.getElementById(id);
+const $ = (selector) => document.querySelector(selector);
 
-function setText(id, message) {
-  const element = $(id);
-  if (element) element.textContent = message;
-}
-
-function notify(message) {
-  const toast = $("toast");
-  if (toast) {
-    toast.textContent = message;
-    toast.classList.add("show");
-    window.setTimeout(() => toast.classList.remove("show"), 3500);
+function notify(message, isError = false) {
+  const status = $("#authStatus");
+  if (status) {
+    status.textContent = message;
+    status.style.color = isError ? "#ff6464" : "#16a765";
   } else {
-    alert(message);
+    console.log(message);
   }
 }
 
-function escapeHTML(value) {
-  return String(value ?? "").replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#039;"
-  })[char]);
+function setText(selector, message) {
+  const element = $(selector);
+  if (element) element.textContent = message;
 }
 
-// 4. INITIALISER SUPABASE
 function initializeSupabase() {
   if (!window.supabase || !window.supabase.createClient) {
-    notify("La bibliothèque Supabase n'est pas chargée.");
+    notify("La bibliothèque Supabase ne s'est pas chargée.", true);
     return false;
   }
 
   try {
     supabaseClient = window.supabase.createClient(
       SUPABASE_URL,
-      SUPABASE_ANON_KEY
+      SUPABASE_KEY
     );
     return true;
   } catch (error) {
-    console.error("Initialisation Supabase :", error);
-    notify("Impossible d'initialiser Supabase.");
+    console.error("Erreur Supabase :", error);
+    notify("Impossible d'initialiser Supabase.", true);
     return false;
   }
 }
 
-// 5. NAVIGATION ENTRE LES PAGES
+/* =====================================================
+   FIN PARTIE 1/5
+   Colle la PARTIE 2 juste en dessous.
+===================================================== */
+
+/* =====================================================
+   PARTIE 2/5 — Navigation et assistant IA
+===================================================== */
+
 function showPage(pageName) {
-  const allowedPages = [
-    "home", "community", "messages", "calls",
-    "studio", "services", "account"
-  ];
-
-  if (!allowedPages.includes(pageName)) return;
-
-  document.querySelectorAll(".page").forEach(page => {
-    page.classList.toggle("active", page.id === "page-" + pageName);
+  document.querySelectorAll(".page").forEach((page) => {
+    page.classList.remove("active");
   });
 
-  document.querySelectorAll("[data-page]").forEach(button => {
+  const target = $("#page-" + pageName);
+  if (target) {
+    target.classList.add("active");
+  }
+
+  document.querySelectorAll("[data-page]").forEach((button) => {
     button.classList.toggle(
       "active",
       button.dataset.page === pageName
     );
   });
 
-  closeDrawer();
+  const drawer = $("#drawer");
+  const shade = $("#drawerShade");
+
+  if (drawer) drawer.classList.remove("open");
+  if (shade) shade.classList.remove("visible");
 
   if (pageName === "community") loadPosts();
   if (pageName === "messages") loadMyMessages();
   if (pageName === "account") updateAccountDisplay();
 }
 
-// 6. MENU LATÉRAL
-function openDrawer() {
-  $("drawer")?.classList.add("open");
-  $("drawerShade")?.classList.add("visible");
+function addChatMessage(message, sender = "assistant") {
+  const area = $("#chatArea");
+  if (!area) return;
+
+  const wrapper = document.createElement("div");
+  wrapper.className = sender === "user"
+    ? "message user-message"
+    : "message assistant-message";
+
+  const content = document.createElement("div");
+  content.textContent = message;
+  wrapper.appendChild(content);
+
+  area.appendChild(wrapper);
+  area.scrollTop = area.scrollHeight;
 }
 
-function closeDrawer() {
-  $("drawer")?.classList.remove("open");
-  $("drawerShade")?.classList.remove("visible");
+function extractAIAnswer(data) {
+  if (!data) return "";
+
+  if (typeof data === "string") return data;
+
+  return (
+    data.answer ||
+    data.response ||
+    data.reply ||
+    data.message ||
+    data.text ||
+    data.result ||
+    data.output ||
+    data.content ||
+    ""
+  );
 }
 
-function toggleDrawer() {
-  if ($("drawer")?.classList.contains("open")) {
-    closeDrawer();
-  } else {
-    openDrawer();
-  }
-}
-
-// 7. ASSISTANT IA : APPEL DE LA FONCTION SUPABASE
 async function askMaisonAI(question) {
-  const prompt = String(question || "").trim();
+  if (!question.trim()) return;
 
-  if (!prompt) return "Écris une question pour commencer.";
+  addChatMessage(question, "user");
 
-  if (!supabaseClient) {
-    return "La connexion Supabase n'est pas initialisée.";
+  chatHistory.push({
+    role: "user",
+    content: question
+  });
+
+  const loading = document.createElement("div");
+  loading.className = "message assistant-message";
+  loading.textContent = "LA MAISON UNIVERS AI réfléchit...";
+  loading.id = "ai-loading";
+
+  const area = $("#chatArea");
+  if (area) {
+    area.appendChild(loading);
+    area.scrollTop = area.scrollHeight;
   }
 
   try {
@@ -137,116 +198,143 @@ async function askMaisonAI(question) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "apikey": SUPABASE_ANON_KEY,
-        "Authorization": "Bearer " + SUPABASE_ANON_KEY
+        "apikey": SUPABASE_KEY,
+        "Authorization": "Bearer " + SUPABASE_KEY
       },
       body: JSON.stringify({
-        question: prompt,
-        message: prompt,
+        question: question,
+        message: question,
         systemPrompt: SYSTEM_PROMPT,
         history: chatHistory
       })
     });
 
     const raw = await response.text();
-    let data;
+    let data = {};
 
     try {
       data = JSON.parse(raw);
     } catch {
-      console.error("Réponse IA non JSON :", raw);
-      return "Le service IA a renvoyé une réponse illisible.";
+      data = { answer: raw };
     }
 
     if (!response.ok) {
-      console.error("Erreur IA :", data);
-      return data.error || data.message ||
-        "Le service IA a rencontré une erreur.";
+      throw new Error(
+        data.error || data.message || "Erreur du service IA."
+      );
     }
 
-    const answer =
-      data.answer ||
-      data.response ||
-      data.text ||
-      data.message ||
-      data.result?.answer ||
-      data.result?.text;
+    const answer = extractAIAnswer(data);
 
-    if (typeof answer !== "string" || !answer.trim()) {
-      console.error("Format de réponse IA inconnu :", data);
-      return "Le service IA n'a pas renvoyé de réponse exploitable.";
+    if (!answer) {
+      throw new Error("Le service IA n'a pas renvoyé de réponse.");
     }
 
-    chatHistory.push(
-      { role: "user", content: prompt },
-      { role: "assistant", content: answer }
-    );
+    loading.remove();
+    addChatMessage(answer, "assistant");
 
-    chatHistory = chatHistory.slice(-20);
-    return answer;
+    chatHistory.push({
+      role: "assistant",
+      content: answer
+    });
 
   } catch (error) {
-    console.error("Connexion IA :", error);
-    return "Impossible de joindre le service IA. Vérifie Internet.";
+    loading.remove();
+    console.error("Erreur assistant :", error);
+
+    addChatMessage(
+      "Je rencontre un problème de connexion au moteur IA. Réessaie dans un instant. Détail : " +
+      error.message,
+      "assistant"
+    );
   }
 }
 
-// 8. AFFICHER LES MESSAGES DU CHAT
-function addChatMessage(role, message) {
-  const area = $("chatArea");
-  if (!area) return;
-
-  area.querySelector(".empty-hint")?.remove();
-
-  const item = document.createElement("div");
-  item.className = "chat-message " + role;
-  item.textContent = message;
-  area.appendChild(item);
-  area.scrollTop = area.scrollHeight;
-}
-
-// 9. ENVOYER UNE QUESTION
 async function handleChatSubmit(event) {
-  event?.preventDefault();
+  event.preventDefault();
 
-  const input = $("promptInput");
-  const button = $("chatForm")?.querySelector(
-    'button[type="submit"]'
-  );
+  const input = $("#promptInput");
+  if (!input) return;
 
-  const question = input?.value.trim();
+  const question = input.value.trim();
   if (!question) return;
 
-  addChatMessage("user", question);
   input.value = "";
+  await askMaisonAI(question);
+}
 
-  if (button) button.disabled = true;
+async function prepareStudioIdea() {
+  const input = $("#studioPrompt");
+  const result = $("#studioResult");
 
-  const waiting = document.createElement("div");
-  waiting.className = "chat-message assistant";
-  waiting.textContent = "L'assistant réfléchit...";
-  $("chatArea")?.appendChild(waiting);
+  if (!input || !result) return;
 
-  const answer = await askMaisonAI(question);
-  waiting.textContent = answer;
+  const prompt = input.value.trim();
+  if (!prompt) {
+    result.textContent = "Écris d'abord ton idée.";
+    return;
+  }
 
-  if (button) button.disabled = false;
-  input?.focus();
-     }
+  result.textContent = "Préparation de ta réponse...";
+
+  try {
+    const response = await fetch(AI_FUNCTION_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": SUPABASE_KEY,
+        "Authorization": "Bearer " + SUPABASE_KEY
+      },
+      body: JSON.stringify({
+        question: prompt,
+        message: prompt,
+        systemPrompt: SYSTEM_PROMPT,
+        history: []
+      })
+    });
+
+    const raw = await response.text();
+    let data = {};
+
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      data = { answer: raw };
+    }
+
+    if (!response.ok) {
+      throw new Error(data.error || data.message || "Erreur IA.");
+    }
+
+    result.textContent =
+      extractAIAnswer(data) || "Aucune réponse reçue.";
+
+  } catch (error) {
+    result.textContent = "Erreur : " + error.message;
+  }
+}
+
+/* =====================================================
+   FIN PARTIE 2/5
+   Colle la PARTIE 3 juste en dessous.
+===================================================== */
        
-// =====================================================
-// PARTIE 2/4 : COMPTE, CONNEXION ET TESTS
-// =====================================================
+/* =====================================================
+   PARTIE 3/5 — Authentification et compte
+===================================================== */
 
-// 10. RESTAURER LA SESSION UTILISATEUR
 async function restoreSession() {
   if (!supabaseClient) return;
 
   try {
     const { data, error } = await supabaseClient.auth.getSession();
+
     if (error) throw error;
 
-    currentUser = data.session?.user || null;
+    currentUser = data.session
+      ? data.session.user
+      : null;
+
     updateAccountDisplay();
 
   } catch (error) {
@@ -254,32 +342,51 @@ async function restoreSession() {
   }
 }
 
-// 11. AFFICHER LES INFORMATIONS DU COMPTE
 function updateAccountDisplay() {
-  setText(
-    "userId",
-    currentUser ? currentUser.id : "Non connecté"
-  );
+  const userId = $("#userId");
+
+  if (userId) {
+    userId.textContent = currentUser
+      ? currentUser.id
+      : "Non connecté";
+  }
+
+  const signInButton = $("#signInButton");
+  const signOutButton = $("#signOutButton");
+
+  if (signInButton) {
+    signInButton.style.display = currentUser ? "none" : "";
+  }
+
+  if (signOutButton) {
+    signOutButton.style.display = currentUser ? "" : "none";
+  }
 
   setText(
-    "authStatus",
+    "#authStatus",
     currentUser
       ? "Connecté : " + (currentUser.email || "")
-      : "Tu n'es pas connecté."
+      : "Bienvenue ! Connecte-toi pour accéder à ton compte."
   );
 }
 
-// 12. CONNEXION
-async function handleSignIn() {
-  const email = $("email")?.value.trim();
-  const password = $("password")?.value;
+async function handleSignIn(event) {
+  if (event) event.preventDefault();
 
-  if (!email || !password) {
-    setText("authStatus", "Entre ton adresse e-mail et ton mot de passe.");
+  if (!supabaseClient) {
+    notify("Supabase n'est pas initialisé.", true);
     return;
   }
 
-  setText("authStatus", "Connexion en cours...");
+  const email = $("#email")?.value.trim();
+  const password = $("#password")?.value;
+
+  if (!email || !password) {
+    notify("Entre ton adresse e-mail et ton mot de passe.", true);
+    return;
+  }
+
+  notify("Connexion en cours...");
 
   try {
     const { data, error } =
@@ -291,15 +398,29 @@ async function handleSignIn() {
     if (error) throw error;
 
     currentUser = data.user;
-    updateAccountDisplay();
     notify("Connexion réussie !");
+    updateAccountDisplay();
+
   } catch (error) {
-    console.error("Connexion :", error);
-    setText("authStatus", "Erreur : " + error.message);
+    notify("Échec de connexion : " + error.message, true);
   }
 }
 
-// 13. DÉCONNEXION
+async function createAccount(email, password) {
+  if (!supabaseClient) {
+    throw new Error("Supabase n'est pas initialisé.");
+  }
+
+  const { data, error } = await supabaseClient.auth.signUp({
+    email,
+    password
+  });
+
+  if (error) throw error;
+
+  return data;
+}
+
 async function handleSignOut() {
   if (!supabaseClient) return;
 
@@ -309,115 +430,108 @@ async function handleSignOut() {
 
     currentUser = null;
     updateAccountDisplay();
-    notify("Tu es déconnecté.");
+    notify("Déconnexion réussie.");
 
   } catch (error) {
-    console.error("Déconnexion :", error);
-    notify("Erreur de déconnexion : " + error.message);
+    notify("Erreur de déconnexion : " + error.message, true);
   }
 }
 
-// 14. TESTER SUPABASE ET LE SERVICE IA
-async function testKeys() {
-  const results = $("keyResults");
-  if (results) results.textContent = "Vérification en cours...";
-
-  let supabaseOK = false;
-  let aiOK = false;
-
-  try {
-    const { error } = await supabaseClient.auth.getSession();
-    if (error) throw error;
-    supabaseOK = true;
-  } catch (error) {
-    console.error("Test Supabase :", error);
-  }
-
-  try {
-    const answer = await askMaisonAI("Réponds simplement : Bonjour.");
-    aiOK = !answer.startsWith("Impossible") &&
-      !answer.startsWith("Le service IA") &&
-      !answer.startsWith("La connexion Supabase");
-  } catch (error) {
-    console.error("Test IA :", error);
-  }
-
-  if (results) {
-    results.textContent =
-      "Supabase : " + (supabaseOK ? "Connexion réussie" : "Échec") +
-      "\nAssistant IA : " + (aiOK ? "Réponse reçue" : "À vérifier");
-  }
-}
-
-// 15. CHARGER LA BIOGRAPHIE DU CRÉATEUR
-async function loadCreatorBio() {
-  const fallback =
-    "LA MAISON UNIVERS AI a été créée par Mathias Diarra à Bamako, au Mali, en 2026.";
-
-  setText("creatorBio", fallback);
-  setText("creatorStatus", "Biographie de présentation.");
-
-  // Le schéma des colonnes de la table du fondateur
-  // devra être vérifié avant de lire les données réelles.
-}
-
-// 16. ÉCOUTER LES CHANGEMENTS DE SESSION
 function watchAuthChanges() {
   if (!supabaseClient) return;
 
   supabaseClient.auth.onAuthStateChange((_event, session) => {
-    currentUser = session?.user || null;
+    currentUser = session ? session.user : null;
     updateAccountDisplay();
   });
 }
 
-// 17. CRÉER UN COMPTE
-// Le formulaire d'inscription n'existe pas encore dans index.html.
-async function createAccount(email, password, profile = {}) {
-  if (!email || !password) {
-    return { success: false, message: "E-mail et mot de passe obligatoires." };
+/* =====================================================
+   Présentation du fondateur
+===================================================== */
+
+function loadCreatorBio() {
+  const bio = $("#creatorBio");
+
+  if (bio) {
+    bio.textContent =
+      "Mathias Diarra est le fondateur de LA MAISON UNIVERS AI, " +
+      "une plateforme d'intelligence artificielle créée à Bamako, " +
+      "au Mali, en 2026. Il était élève de 9ème année au moment " +
+      "de la création. Originaire de Djédougou, Torodo-Tjibougou, " +
+      "il a imaginé ce projet pour aider les personnes du monde entier.";
+  }
+
+  setText(
+    "#creatorStatus",
+    "Fondateur : Mathias Diarra — Bamako, Mali."
+  );
+}
+
+/* =====================================================
+   Vérification de la connexion IA
+===================================================== */
+
+async function testKeys() {
+  const result = $("#keyResults");
+
+  if (result) {
+    result.textContent = "Test du moteur IA en cours...";
   }
 
   try {
-    const { data, error } = await supabaseClient.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          first_name: profile.first_name || "",
-          last_name: profile.last_name || "",
-          country: profile.country || "",
-          phone: profile.phone || "",
-          address: profile.address || ""
-        }
-      }
+    const response = await fetch(AI_FUNCTION_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": SUPABASE_KEY,
+        "Authorization": "Bearer " + SUPABASE_KEY
+      },
+      body: JSON.stringify({
+        question: "Réponds simplement : LA MAISON UNIVERS AI est prête.",
+        message: "Réponds simplement : LA MAISON UNIVERS AI est prête.",
+        systemPrompt: SYSTEM_PROMPT,
+        history: []
+      })
     });
 
-    if (error) throw error;
+    const raw = await response.text();
 
-    currentUser = data.user || null;
-    updateAccountDisplay();
+    if (!response.ok) {
+      throw new Error(raw || "Erreur HTTP " + response.status);
+    }
 
-    return {
-      success: true,
-      message: data.session
-        ? "Compte créé et connecté."
-        : "Compte créé. Vérifie ton e-mail."
-    };
+    let data = {};
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      data = { answer: raw };
+    }
+
+    if (result) {
+      result.textContent =
+        "Réponse du moteur IA : " +
+        (extractAIAnswer(data) || "Réponse reçue.");
+    }
 
   } catch (error) {
-    console.error("Création compte :", error);
-    return { success: false, message: error.message };
+    if (result) {
+      result.textContent = "Échec du test : " + error.message;
+    }
   }
-       }
+}
 
-// =====================================================
-// PARTIE 3/4 : COMMUNAUTÉ, MESSAGES, APPELS ET STUDIO
-// =====================================================
+/* =====================================================
+   FIN PARTIE 3/5
+   Colle la PARTIE 4 juste en dessous.
+===================================================== */
 
-// 18. CHARGER LES PUBLICATIONS
+/* =====================================================
+   PARTIE 4/5 — Communauté et messages
+===================================================== */
+
 async function loadPosts() {
-  const list = $("postsList");
+  const list = $("#postsList");
   if (!list || !supabaseClient) return;
 
   list.textContent = "Chargement des publications...";
@@ -427,128 +541,132 @@ async function loadPosts() {
       .from("posts")
       .select("*")
       .order("created_at", { ascending: false })
-      .limit(30);
+      .limit(50);
 
     if (error) throw error;
 
     list.replaceChildren();
 
-    if (!data?.length) {
+    if (!data || data.length === 0) {
       list.textContent = "Aucune publication pour le moment.";
       return;
     }
 
-    data.forEach(post => {
-      const card = document.createElement("article");
-      card.className = "panel";
+    data.forEach((post) => {
+      const article = document.createElement("article");
+      article.className = "post-card";
 
       const content = document.createElement("p");
       content.textContent = post.content || "";
-
-      card.appendChild(content);
+      article.appendChild(content);
 
       if (post.media_url) {
-        let media;
-
         if (post.media_type === "video") {
-          media = document.createElement("video");
-          media.controls = true;
+          const video = document.createElement("video");
+          video.src = post.media_url;
+          video.controls = true;
+          video.style.maxWidth = "100%";
+          article.appendChild(video);
         } else {
-          media = document.createElement("img");
-          media.alt = "Publication";
+          const image = document.createElement("img");
+          image.src = post.media_url;
+          image.alt = "Publication";
+          image.style.maxWidth = "100%";
+          article.appendChild(image);
         }
-
-        media.src = post.media_url;
-        media.style.maxWidth = "100%";
-        card.appendChild(media);
       }
 
-      list.appendChild(card);
+      list.appendChild(article);
     });
 
   } catch (error) {
     console.error("Chargement publications :", error);
-    list.textContent = "Impossible de charger les publications : " +
-      error.message;
+    list.textContent =
+      "Impossible de charger les publications : " + error.message;
   }
 }
 
-// 19. PUBLIER UNE PHOTO OU UNE VIDÉO
 async function handlePostSubmit(event) {
   event.preventDefault();
 
   if (!currentUser) {
-    setText("postStatus", "Connecte-toi avant de publier.");
+    setText("#postStatus", "Connecte-toi pour publier.");
     return;
   }
 
-  const file = $("postMedia")?.files?.[0];
-  const content = $("postText")?.value.trim() || "";
+  const text = $("#postText")?.value.trim();
+  const file = $("#postMedia")?.files?.[0];
 
-  if (!file) {
-    setText("postStatus", "Choisis une photo ou une vidéo.");
+  if (!text && !file) {
+    setText("#postStatus", "Écris un message ou choisis un média.");
     return;
   }
 
-  setText("postStatus", "Publication en cours...");
+  setText("#postStatus", "Publication en cours...");
 
   try {
-    const extension = file.name.split(".").pop() || "file";
-    const path = currentUser.id + "/" + Date.now() + "." + extension;
+    let mediaUrl = null;
+    let mediaType = null;
 
-    const { error: uploadError } = await supabaseClient.storage
-      .from(STORAGE_BUCKET)
-      .upload(path, file, { upsert: false });
+    if (file) {
+      const extension = file.name.split(".").pop();
+      const filePath =
+        currentUser.id + "/" + Date.now() + "." + extension;
 
-    if (uploadError) throw uploadError;
+      const { error: uploadError } = await supabaseClient
+        .storage
+        .from("community-media")
+        .upload(filePath, file);
 
-    const { data: urlData } = supabaseClient.storage
-      .from(STORAGE_BUCKET)
-      .getPublicUrl(path);
+      if (uploadError) throw uploadError;
 
-    const mediaType = file.type.startsWith("video/")
-      ? "video"
-      : "image";
+      const { data: publicData } = supabaseClient
+        .storage
+        .from("community-media")
+        .getPublicUrl(filePath);
 
-    const { error: postError } = await supabaseClient
+      mediaUrl = publicData.publicUrl;
+      mediaType = file.type.startsWith("video/") ? "video" : "image";
+    }
+
+    const { error } = await supabaseClient
       .from("posts")
       .insert({
         user_id: currentUser.id,
-        content,
-        media_url: urlData.publicUrl,
+        content: text || "",
+        media_url: mediaUrl,
         media_type: mediaType
       });
 
-    if (postError) throw postError;
+    if (error) throw error;
 
-    $("postForm")?.reset();
-    setText("postStatus", "Publication envoyée !");
+    if ($("#postText")) $("#postText").value = "";
+    if ($("#postMedia")) $("#postMedia").value = "";
+
+    setText("#postStatus", "Publication envoyée !");
     await loadPosts();
 
   } catch (error) {
     console.error("Publication :", error);
-    setText(
-      "postStatus",
-      "Échec : " + error.message +
-      ". Vérifie le bucket community-media et les règles Storage."
-    );
+    setText("#postStatus", "Erreur : " + error.message);
   }
 }
 
-// 20. MESSAGES
 async function sendUserMessage() {
   if (!currentUser) {
-    setText("messageStatus", "Connecte-toi pour envoyer un message.");
+    setText("#messageStatus", "Connecte-toi pour envoyer un message.");
     return;
   }
 
-  const recipient = $("messageRecipient")?.value.trim();
-  const content = $("messageText")?.value.trim();
+  const recipient = $("#messageRecipient")?.value.trim();
+  const content = $("#messageText")?.value.trim();
 
   if (!recipient || !content) {
-    setText("messageStatus", "Remplis le destinataire et le message.");
+    setText("#messageStatus", "Indique le destinataire et le message.");
     return;
   }
+
+  setText("#messageStatus", "Envoi en cours...");
 
   try {
     const { error } = await supabaseClient
@@ -556,28 +674,23 @@ async function sendUserMessage() {
       .insert({
         sender_id: currentUser.id,
         recipient_id: recipient,
-        content
+        content: content
       });
 
     if (error) throw error;
 
-    $("messageText").value = "";
-    setText("messageStatus", "Message envoyé.");
+    $("#messageText").value = "";
+    setText("#messageStatus", "Message envoyé !");
     await loadMyMessages();
 
   } catch (error) {
     console.error("Envoi message :", error);
-    setText(
-      "messageStatus",
-      "Envoi impossible : " + error.message +
-      ". Vérifie les colonnes de la table messages."
-    );
+    setText("#messageStatus", "Erreur : " + error.message);
   }
 }
 
-// 21. CHARGER LES MESSAGES
 async function loadMyMessages() {
-  const list = $("messagesList");
+  const list = $("#messagesList");
   if (!list) return;
 
   if (!currentUser) {
@@ -585,371 +698,383 @@ async function loadMyMessages() {
     return;
   }
 
-  list.textContent =
-    "Saisis l'identifiant d'un utilisateur pour afficher votre conversation.";
+  if (!supabaseClient) return;
 
-  // La lecture des conversations dépend du schéma exact
-  // et des règles RLS de ta table messages.
+  list.textContent =
+    "Pour afficher les messages, le schéma et les autorisations de la table messages doivent être compatibles.";
 }
 
-// 22. FAVORIS LOCAUX
-function getFavorites() {
+/* =====================================================
+   Contacts et favoris enregistrés sur cet appareil
+===================================================== */
+
+function readLocalList(key) {
   try {
-    return JSON.parse(localStorage.getItem("maison_favorites") || "[]");
+    return JSON.parse(localStorage.getItem(key) || "[]");
   } catch {
     return [];
   }
 }
 
-function saveFavorite() {
-  const id = $("callTarget")?.value.trim();
+function saveLocalList(key, values) {
+  localStorage.setItem(key, JSON.stringify(values));
+}
 
-  if (!id) {
-    notify("Entre d'abord l'identifiant du contact.");
-    return;
-  }
+function addFavorite() {
+  const input = $("#callTarget");
+  if (!input || !input.value.trim()) return;
 
-  const favorites = getFavorites();
+  const favorites = readLocalList("maison_favorites");
+  const value = input.value.trim();
 
-  if (!favorites.includes(id)) {
-    favorites.push(id);
-    localStorage.setItem(
-      "maison_favorites",
-      JSON.stringify(favorites)
-    );
-  }
+  if (!favorites.includes(value)) favorites.push(value);
 
+  saveLocalList("maison_favorites", favorites);
   renderFavorites();
-  notify("Contact ajouté aux favoris sur cet appareil.");
 }
 
 function renderFavorites() {
-  const list = $("favoritesList");
+  const list = $("#favoritesList");
   if (!list) return;
 
   list.replaceChildren();
 
-  getFavorites().forEach(id => {
+  readLocalList("maison_favorites").forEach((number) => {
     const item = document.createElement("button");
     item.type = "button";
-    item.className = "secondary-button";
-    item.textContent = id;
-
+    item.textContent = number;
     item.addEventListener("click", () => {
-      $("callTarget").value = id;
-      $("callTab-keypad")?.classList.remove("hidden");
-      $("callTab-favorites")?.classList.add("hidden");
+      if ($("#callTarget")) $("#callTarget").value = number;
     });
-
     list.appendChild(item);
   });
-
-  if (!list.children.length) {
-    list.textContent = "Aucun favori enregistré.";
-  }
 }
 
-// 23. ONGLETS DES APPELS
-function showCallTab(name) {
-  document.querySelectorAll(".call-tab-content").forEach(tab => {
+function saveContact() {
+  const input = $("#contactId");
+  if (!input || !input.value.trim()) return;
+
+  const contacts = readLocalList("maison_contacts");
+  const value = input.value.trim();
+
+  if (!contacts.includes(value)) contacts.push(value);
+
+  saveLocalList("maison_contacts", contacts);
+  renderContacts();
+  input.value = "";
+}
+
+function renderContacts() {
+  const list = $("#contactsList");
+  if (!list) return;
+
+  list.replaceChildren();
+
+  readLocalList("maison_contacts").forEach((contact) => {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.textContent = contact;
+    item.addEventListener("click", () => {
+      if ($("#callTarget")) $("#callTarget").value = contact;
+    });
+    list.appendChild(item);
+  });
+}
+
+/* =====================================================
+   FIN PARTIE 4/5
+   Colle la PARTIE 5 juste en dessous.
+===================================================== */
+
+/* =====================================================
+   PARTIE 5/5 — Appels, microphone et événements
+===================================================== */
+
+function showCallTab(tabName) {
+  document.querySelectorAll("[data-call-tab]").forEach((tab) => {
     tab.classList.toggle(
-      "hidden",
-      tab.id !== "callTab-" + name
+      "active",
+      tab.dataset.callTab === tabName
     );
   });
 
-  document.querySelectorAll("[data-call-tab]").forEach(button => {
-    button.classList.toggle(
+  document.querySelectorAll(".call-tab-content").forEach((tab) => {
+    tab.classList.toggle(
       "active",
-      button.dataset.callTab === name
+      tab.id === "call-" + tabName
     );
   });
 }
 
-// 24. PRÉPARER LE MICROPHONE ET LA CAMÉRA
-async function prepareLocalCall(videoEnabled) {
-  if (!currentUser) {
-    setText("callStatus", "Connecte-toi avant de préparer un appel.");
+async function prepareLocalCall(type) {
+  if (!navigator.mediaDevices ||
+      !navigator.mediaDevices.getUserMedia) {
+    setText("#callStatus", "Microphone ou caméra non disponible.");
     return;
   }
 
   try {
+    currentCallType = type;
+
     localStream = await navigator.mediaDevices.getUserMedia({
       audio: true,
-      video: Boolean(videoEnabled)
+      video: type === "video"
     });
 
     setText(
-      "callStatus",
-      "Microphone " + (videoEnabled ? "et caméra" : "") +
-      " autorisés. La connexion avec le destinataire reste à établir."
+      "#callStatus",
+      "Microphone et caméra autorisés sur cet appareil. La connexion avec un autre utilisateur nécessite encore la signalisation WebRTC."
     );
 
+    const video = $("#remoteVideo");
+
+    if (video && type === "video") {
+      video.srcObject = localStream;
+      video.muted = true;
+      video.play().catch(() => {});
+    }
+
+    const actions = $("#activeCallActions");
+    if (actions) actions.style.display = "";
+
   } catch (error) {
-    console.error("Accès microphone/caméra :", error);
-    setText("callStatus", "Accès refusé ou indisponible : " + error.message);
+    setText("#callStatus", "Impossible d'accéder au microphone ou à la caméra : " + error.message);
   }
 }
 
-// 25. TERMINER LES MÉDIAS LOCAUX
 function stopLocalCall() {
   if (localStream) {
-    localStream.getTracks().forEach(track => track.stop());
+    localStream.getTracks().forEach((track) => track.stop());
     localStream = null;
   }
 
-  if (peerConnection) {
-    peerConnection.close();
-    peerConnection = null;
-  }
+  const video = $("#remoteVideo");
+  if (video) video.srcObject = null;
 
-  const remoteAudio = $("remoteAudio");
-  const remoteVideo = $("remoteVideo");
+  const actions = $("#activeCallActions");
+  if (actions) actions.style.display = "none";
 
-  if (remoteAudio) remoteAudio.srcObject = null;
-  if (remoteVideo) remoteVideo.srcObject = null;
-
-  setText("callStatus", "Médias locaux arrêtés.");
+  currentCallType = null;
+  setText("#callStatus", "Appel local terminé.");
 }
 
-// 26. STUDIO : PRÉPARER UNE IDÉE AVEC L'IA
-async function prepareStudioIdea() {
-  const prompt = $("studioPrompt")?.value.trim();
-
-  if (!prompt) {
-    setText("studioResult", "Décris ton idée avant de continuer.");
-    return;
-  }
-
-  const button = $("studioSend");
-  if (button) button.disabled = true;
-
-  setText("studioResult", "Préparation de ton idée...");
-
-  const result = await askMaisonAI(
-    "Aide-moi à transformer cette idée en projet clair, " +
-    "avec des étapes concrètes : " + prompt
+function answerCall() {
+  setText(
+    "#callStatus",
+    "Aucun appel entrant connecté. La réception réelle nécessite encore la signalisation WebRTC."
   );
+}
 
-  setText("studioResult", result);
-
-  if (button) button.disabled = false;
-       }
-   
-// =====================================================
-// PARTIE 4/4 : BRANCHEMENT DES BOUTONS ET DÉMARRAGE
-// =====================================================
-
-// 27. DICTÉE VOCALE
 function startVoiceInput() {
-  const SpeechAPI =
-    window.SpeechRecognition || window.webkitSpeechRecognition;
+  const SpeechRecognition =
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
 
-  if (!SpeechAPI) {
-    notify("La dictée vocale n'est pas disponible dans ce navigateur.");
+  if (!SpeechRecognition) {
+    addChatMessage(
+      "La reconnaissance vocale n'est pas disponible dans ce navigateur.",
+      "assistant"
+    );
     return;
   }
 
-  const recognition = new SpeechAPI();
+  const recognition = new SpeechRecognition();
   recognition.lang = "fr-FR";
   recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
 
-  recognition.onresult = event => {
+  recognition.onresult = (event) => {
     const transcript = event.results[0][0].transcript;
-    const input = $("promptInput");
+    const input = $("#promptInput");
 
     if (input) {
-      input.value = (input.value + " " + transcript).trim();
+      input.value = transcript;
       input.focus();
     }
   };
 
-  recognition.onerror = event => {
-    notify("Erreur de dictée : " + event.error);
+  recognition.onerror = (event) => {
+    console.error("Microphone :", event.error);
+    addChatMessage(
+      "La reconnaissance vocale a rencontré un problème.",
+      "assistant"
+    );
   };
 
   recognition.start();
 }
 
-// 28. CLAVIER DES APPELS
-function connectDialpad() {
-  $("dialpad")?.addEventListener("click", event => {
-    const button = event.target.closest("[data-digit]");
-    if (!button) return;
-
-    const input = $("callTarget");
-    if (input) input.value += button.dataset.digit;
-  });
-}
-
-// 29. ENREGISTRER UN CONTACT SUR CET APPAREIL
-function saveContact() {
-  const input = $("contactId");
-  const id = input?.value.trim();
-
-  if (!id) {
-    notify("Entre l'identifiant du contact.");
-    return;
-  }
-
-  const contacts = JSON.parse(
-    localStorage.getItem("maison_contacts") || "[]"
-  );
-
-  if (!contacts.includes(id)) contacts.push(id);
-
-  localStorage.setItem(
-    "maison_contacts",
-    JSON.stringify(contacts)
-  );
-
-  renderContacts();
-  input.value = "";
-  notify("Contact enregistré sur cet appareil.");
-}
-
-function renderContacts() {
-  const list = $("contactsList");
-  if (!list) return;
-
-  list.replaceChildren();
-
-  let contacts = [];
-
-  try {
-    contacts = JSON.parse(
-      localStorage.getItem("maison_contacts") || "[]"
-    );
-  } catch {
-    contacts = [];
-  }
-
-  if (!contacts.length) {
-    list.textContent = "Aucun contact enregistré.";
-    return;
-  }
-
-  contacts.forEach(id => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "secondary-button";
-    button.textContent = id;
-
-    button.addEventListener("click", () => {
-      $("callTarget").value = id;
-      showCallTab("keypad");
-    });
-
-    list.appendChild(button);
-  });
-}
-
-// 30. CONNECTER TOUS LES ÉVÉNEMENTS
 function connectInterfaceEvents() {
-
-  // Navigation : menu latéral, avatar et barre du bas
-  document.querySelectorAll("[data-page]").forEach(button => {
+  /* Navigation */
+  document.querySelectorAll("[data-page]").forEach((button) => {
     button.addEventListener("click", () => {
       showPage(button.dataset.page);
     });
   });
 
-  $("menuToggle")?.addEventListener("click", toggleDrawer);
-  $("drawerShade")?.addEventListener("click", closeDrawer);
+  /* Menu latéral */
+  const menuToggle = $("#menuToggle");
+  const drawer = $("#drawer");
+  const shade = $("#drawerShade");
 
-  // Assistant IA
-  $("chatForm")?.addEventListener("submit", handleChatSubmit);
+  if (menuToggle) {
+    menuToggle.addEventListener("click", () => {
+      if (drawer) drawer.classList.toggle("open");
+      if (shade) shade.classList.toggle("visible");
+    });
+  }
 
-  $("micButton")?.addEventListener("click", startVoiceInput);
+  if (shade) {
+    shade.addEventListener("click", () => {
+      if (drawer) drawer.classList.remove("open");
+      shade.classList.remove("visible");
+    });
+  }
 
-  $("plusButton")?.addEventListener("click", () => {
-    $("fileInput")?.click();
-  });
+  /* Assistant */
+  const chatForm = $("#chatForm");
 
-  $("cameraButton")?.addEventListener("click", () => {
-    $("imageInput")?.click();
-  });
+  if (chatForm) {
+    chatForm.addEventListener("submit", handleChatSubmit);
+  }
 
-  $("imageInput")?.addEventListener("change", event => {
-    const file = event.target.files?.[0];
-    if (file) notify("Image sélectionnée : " + file.name +
-      ". L'analyse d'image n'est pas encore configurée.");
-  });
+  const micButton = $("#micButton");
 
-  $("fileInput")?.addEventListener("change", event => {
-    const file = event.target.files?.[0];
-    if (file) notify("Fichier sélectionné : " + file.name);
-  });
+  if (micButton) {
+    micButton.addEventListener("click", startVoiceInput);
+  }
 
-  // Compte
-  $("signInButton")?.addEventListener("click", handleSignIn);
-  $("signOutButton")?.addEventListener("click", handleSignOut);
-  $("testKeys")?.addEventListener("click", testKeys);
+  const plusButton = $("#plusButton");
+  const fileInput = $("#fileInput");
 
-  // Communauté
-  $("postForm")?.addEventListener("submit", handlePostSubmit);
+  if (plusButton && fileInput) {
+    plusButton.addEventListener("click", () => fileInput.click());
+  }
 
-  // Messages
-  $("sendMessage")?.addEventListener("click", sendUserMessage);
+  const cameraButton = $("#cameraButton");
+  const imageInput = $("#imageInput");
 
-  // Appels
-  document.querySelectorAll("[data-call-tab]").forEach(button => {
-    button.addEventListener("click", () => {
-      showCallTab(button.dataset.callTab);
+  if (cameraButton && imageInput) {
+    cameraButton.addEventListener("click", () => imageInput.click());
+  }
+
+  /* Compte */
+  const signInButton = $("#signInButton");
+
+  if (signInButton) {
+    signInButton.addEventListener("click", handleSignIn);
+  }
+
+  const signOutButton = $("#signOutButton");
+
+  if (signOutButton) {
+    signOutButton.addEventListener("click", handleSignOut);
+  }
+
+  const testButton = $("#testKeys");
+
+  if (testButton) {
+    testButton.addEventListener("click", testKeys);
+  }
+
+  /* Communauté */
+  const postForm = $("#postForm");
+
+  if (postForm) {
+    postForm.addEventListener("submit", handlePostSubmit);
+  }
+
+  /* Messages */
+  const sendButton = $("#sendMessage");
+
+  if (sendButton) {
+    sendButton.addEventListener("click", sendUserMessage);
+  }
+
+  /* Studio */
+  const studioButton = $("#studioSend");
+
+  if (studioButton) {
+    studioButton.addEventListener("click", prepareStudioIdea);
+  }
+
+  /* Appels */
+  document.querySelectorAll("[data-call-tab]").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      showCallTab(tab.dataset.callTab);
     });
   });
 
-  connectDialpad();
-
-  $("audioCall")?.addEventListener("click", () => {
-    prepareLocalCall(false);
+  document.querySelectorAll("[data-digit]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const input = $("#callTarget");
+      if (input) input.value += button.dataset.digit;
+    });
   });
 
-  $("videoCall")?.addEventListener("click", () => {
-    prepareLocalCall(true);
-  });
+  const audioCall = $("#audioCall");
 
-  $("endCall")?.addEventListener("click", stopLocalCall);
+  if (audioCall) {
+    audioCall.addEventListener("click", () => {
+      prepareLocalCall("audio");
+    });
+  }
 
-  $("answerCall")?.addEventListener("click", () => {
-    notify("La réception réelle des appels nécessite encore la signalisation entre utilisateurs.");
-  });
+  const videoCall = $("#videoCall");
 
-  $("addFavorite")?.addEventListener("click", saveFavorite);
-  $("saveContact")?.addEventListener("click", saveContact);
+  if (videoCall) {
+    videoCall.addEventListener("click", () => {
+      prepareLocalCall("video");
+    });
+  }
 
-  // Studio
-  $("studioSend")?.addEventListener("click", prepareStudioIdea);
-}
+  const endCall = $("#endCall");
 
-// 31. DÉMARRAGE DE L'APPLICATION
-async function startMaisonUniversAI() {
-  const initialized = initializeSupabase();
+  if (endCall) {
+    endCall.addEventListener("click", stopLocalCall);
+  }
 
-  connectInterfaceEvents();
+  const answerButton = $("#answerCall");
 
+  if (answerButton) {
+    answerButton.addEventListener("click", answerCall);
+  }
+
+  const favoriteButton = $("#addFavorite");
+
+  if (favoriteButton) {
+    favoriteButton.addEventListener("click", addFavorite);
+  }
+
+  const contactButton = $("#saveContact");
+
+  if (contactButton) {
+    contactButton.addEventListener("click", saveContact);
+  }
+
+  /* Chargement initial des listes locales */
   renderFavorites();
   renderContacts();
-  loadCreatorBio();
+}
 
-  if (!initialized) {
-    setText("authStatus", "Supabase n'est pas disponible.");
+/* =====================================================
+   DÉMARRAGE DE LA PLATEFORME
+===================================================== */
+
+async function startMaisonUniversAI() {
+  loadCreatorBio();
+  connectInterfaceEvents();
+
+  if (!initializeSupabase()) {
     return;
   }
 
   await restoreSession();
   watchAuthChanges();
 
-  showPage("home");
-
-  if (currentUser) {
-    notify("Bienvenue dans LA MAISON UNIVERS AI !");
-  } else {
-    notify("Bienvenue ! Connecte-toi pour accéder à ton compte.");
-  }
+  console.log("LA MAISON UNIVERS AI est initialisée.");
 }
 
-// 32. LANCEMENT AUTOMATIQUE
 if (document.readyState === "loading") {
   document.addEventListener(
     "DOMContentLoaded",
@@ -959,7 +1084,6 @@ if (document.readyState === "loading") {
   startMaisonUniversAI();
 }
 
-// =====================================================
-// FIN DU FICHIER script.js
-// LA MAISON UNIVERS AI
-// =====================================================
+/* =====================================================
+   FIN DU FICHIER SCRIPT.JS
+===================================================== */
