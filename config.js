@@ -5,6 +5,6 @@
  */
 window.MAISON_CONFIG = {
   SUPABASE_URL: "https://cewbsshgyaafoqmywbfd.supabase.co",
-  SUPABASE_PUBLISHABLE_KEY: "REMPLACE_PAR_TA_CLE_SB_PUBLISHABLE",
+  SUPABASE_PUBLISHABLE_KEY: "sb_publishable_0C2634cGa6sr-jhaMNxqng_1-d09c3M",
   AI_FUNCTION_URL: "https://cewbsshgyaafoqmywbfd.supabase.co/functions/v1/smooth-action"
 };
