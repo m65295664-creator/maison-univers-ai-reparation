@@ -25,7 +25,7 @@ Le JavaScript complet de toutes les anciennes fonctionnalités (appels WebRTC, m
 
 CONFIGURATION
 1. Ouvre config.js.
-2. Remplace REMPLACE_PAR_TA_CLE_SB_PUBLISHABLE par ta clé publique Supabase de type sb_publishable_...
+2. sb_publishable_0C2634cGa6sr-jhaMNxqng_1-d09c3M
 3. Ne colle jamais une clé service_role, une clé Gemini privée ou un mot de passe dans un fichier GitHub.
 4. Vérifie que la fonction Edge smooth-action accepte les champs question/message/systemPrompt/history et que sa réponse contient un champ answer, response, reply, result, output ou text.
 
