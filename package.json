@@ -1,0 +1,12 @@
+{
+  "name": "la-maison-univers-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Noyau modulaire progressif de LA MAISON UNIVERS AI",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}
